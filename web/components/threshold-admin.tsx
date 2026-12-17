@@ -2,8 +2,7 @@
 
 import { useState } from "react"
 import { Check, ChevronDown, CircleHelp, Cloud, LoaderCircle, RotateCcw, Save, ShieldCheck } from "lucide-react"
-import type { GradeBand } from "@/lib/grade-data"
-import { defaultGrades } from "@/lib/grade-data"
+import { defaultGrades, isValidGradeBands, type GradeBand } from "@/lib/grade-data"
 
 type Props = {
   grades: GradeBand[]
@@ -43,16 +42,8 @@ export function ThresholdAdmin({ grades, onGradesChange }: Props) {
       const response = await fetch(gradeApiEndpoint(apiUrl), { cache: "no-store" })
       if (!response.ok) throw new Error(`API memulangkan status ${response.status}.`)
       const data = (await response.json()) as { grades?: GradeBand[] }
-      const expectedOrder = ["A+", "A", "A-", "B+", "B", "C+", "C", "D", "E", "G"]
       const candidateGrades = data.grades
-      const valid = Array.isArray(candidateGrades)
-        && candidateGrades.length === expectedOrder.length
-        && candidateGrades.every((grade, index) => grade.grade === expectedOrder[index]
-          && Number.isInteger(grade.minMark) && grade.minMark >= 0 && grade.minMark <= 100
-          && Number.isFinite(grade.point) && grade.point >= 0 && grade.point <= 20)
-        && candidateGrades[candidateGrades.length - 1]?.minMark === 0
-        && candidateGrades.every((grade, index) => index === candidateGrades.length - 1 || grade.minMark > candidateGrades[index + 1].minMark)
-      if (!valid || !candidateGrades) throw new Error("Bentuk data gred daripada API tidak sah.")
+      if (!isValidGradeBands(candidateGrades)) throw new Error("Bentuk data gred daripada API tidak sah.")
       onGradesChange(candidateGrades)
       setApiMessage("Sempadan gred berjaya dimuatkan.")
     } catch (error) {
@@ -89,17 +80,21 @@ export function ThresholdAdmin({ grades, onGradesChange }: Props) {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="eyebrow">KAWALAN AKADEMIK</div>
-        <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">Tetapan sempadan gred</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted">Laraskan markah minimum dan mata PNG untuk setiap gred. Nilai dalam halaman ini ialah cadangan awal, bukan skala rasmi MRSM. Semak skala yang digunakan di maktab anda.</p>
+      <div className="flex flex-col gap-3">
+        <div className="eyebrow flex items-center gap-2"><span className="size-1.5 rounded-full bg-primary" /> RUANG GURU · KAWALAN AKADEMIK</div>
+        <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">Master ambang PNG</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted">Tetapkan markah minimum dan mata PNG untuk skala yang digunakan di maktab anda. Simpan ke backend untuk mengemas kini kalkulator pelajar.</p>
+        <div className="subtle-panel mt-1 flex items-start gap-3 p-4 text-xs leading-relaxed text-muted">
+          <CircleHelp className="mt-0.5 shrink-0 text-primary" size={17} />
+          <p>Semakan sumber MARA mengesahkan fokus STEM serta program MRSM, tetapi tidak menemui satu skala ambang PNG kebangsaan yang diterbitkan. Nilai awal di bawah ialah contoh sahaja; sahkan dengan UPPM/pentadbir akademik maktab sebelum diterbitkan.</p>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
         <div className="panel overflow-hidden">
           <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
             <div>
-              <h2 className="font-medium">Skala pemarkahan SPM</h2>
+              <h2 className="font-medium">Skala gred maktab</h2>
               <p className="mt-1 text-xs text-muted">Mata lebih rendah menghasilkan PNG yang lebih baik.</p>
             </div>
             <button type="button" onClick={() => onGradesChange(defaultGrades.map((grade) => ({ ...grade })))} className="icon-button" aria-label="Pulihkan nilai cadangan" title="Pulihkan nilai cadangan"><RotateCcw size={16} /></button>
@@ -107,7 +102,7 @@ export function ThresholdAdmin({ grades, onGradesChange }: Props) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[440px] text-left text-sm">
               <thead className="text-xs uppercase tracking-[0.13em] text-muted">
-                <tr><th className="px-5 py-3 font-medium sm:px-6">Gred</th><th className="px-4 py-3 font-medium">Markah minimum</th><th className="px-4 py-3 font-medium">Mata PNG</th><th className="px-4 py-3 font-medium">Julat</th></tr>
+                <tr><th className="px-5 py-3 font-medium sm:px-6">Gred</th><th className="px-4 py-3 font-medium">Markah minimum (%)</th><th className="px-4 py-3 font-medium">Mata PNG</th><th className="px-4 py-3 font-medium">Julat</th></tr>
               </thead>
               <tbody>
                 {grades.map((grade, index) => {
@@ -147,9 +142,11 @@ export function ThresholdAdmin({ grades, onGradesChange }: Props) {
             <p className="border-t border-line pt-4 text-xs leading-relaxed text-muted">Kunci digunakan dalam memori sahaja dan dihantar melalui HTTPS pada permintaan simpan. Jangan masukkan kunci produksi pada peranti awam.</p>
           </div>
 
-          <div className="subtle-panel flex gap-3 p-4">
-            <CircleHelp className="mt-0.5 shrink-0 text-primary" size={17} />
-            <p className="text-xs leading-relaxed text-muted">Nilai yang belum disambungkan ke API hanya hidup dalam sesi halaman ini. Endpoint dan struktur simpanan rujuk fail <code className="font-mono text-foreground">backend/</code>.</p>
+          <div className="subtle-panel flex flex-col gap-3 p-4">
+            <h2 className="text-xs font-medium text-foreground">Rujukan MRSM</h2>
+            <a className="source-link" href="https://www.mara.gov.my/bm/pendidikan/mrsm/program-sistem-pendidikan-mrsm/" target="_blank" rel="noreferrer">MARA · Program & sistem pendidikan MRSM <span aria-hidden="true">↗</span></a>
+            <a className="source-link" href="https://mrsm.mara.gov.my/mymrsm/" target="_blank" rel="noreferrer">Portal rasmi MyMRSM <span aria-hidden="true">↗</span></a>
+            <p className="text-[11px] leading-relaxed text-muted">Sumber rasmi menerangkan program dan kemasukan, bukan ambang PNG umum. Gunakan dasar serta panduan penilaian semasa maktab anda.</p>
           </div>
           <div className="flex items-center gap-2 px-1 text-xs text-muted"><ShieldCheck size={14} className="text-primary" /> Akses tulis dilindungi kunci pentadbir di server.</div>
           {apiMessage.startsWith("Tetapan gred telah disimpan") && <div className="sr-only" role="status"><Check /> Tetapan tersimpan</div>}

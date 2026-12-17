@@ -11,6 +11,8 @@ export type Subject = {
   papers?: { name: string; maxMark: number; weightPercent?: number }[]
 }
 
+export const gradeOrder = ["A+", "A", "A-", "B+", "B", "C+", "C", "D", "E", "G"]
+
 export const defaultGrades: GradeBand[] = [
   { grade: "A+", minMark: 90, point: 0 },
   { grade: "A", minMark: 80, point: 1 },
@@ -23,6 +25,14 @@ export const defaultGrades: GradeBand[] = [
   { grade: "E", minMark: 40, point: 8 },
   { grade: "G", minMark: 0, point: 9 },
 ]
+
+export function isValidGradeBands(value: unknown): value is GradeBand[] {
+  if (!Array.isArray(value) || value.length !== gradeOrder.length) return false
+  if (value.some((entry, index) => !entry || entry.grade !== gradeOrder[index])) return false
+  if (value.some((entry) => !Number.isInteger(entry.minMark) || entry.minMark < 0 || entry.minMark > 100 || !Number.isFinite(entry.point) || entry.point < 0 || entry.point > 20)) return false
+  if (value[value.length - 1].minMark !== 0) return false
+  return value.every((entry, index) => index === value.length - 1 || entry.minMark > value[index + 1].minMark)
+}
 
 export const subjects: Subject[] = [
   { name: "Bahasa Melayu", group: "Teras", compulsory: true, papers: [{ name: "K1", maxMark: 100 }, { name: "K2", maxMark: 100 }, { name: "K3", maxMark: 70 }, { name: "K4", maxMark: 30 }] },

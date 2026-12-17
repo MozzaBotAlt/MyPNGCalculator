@@ -6,8 +6,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] })
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "PNG MRSM — Kalkulator Sasaran SPM",
-  description: "Kira PNG SPM, rancang markah sasaran dan laras sempadan gred untuk pelajar MRSM.",
+  title: "PNG MRSM — Perancangan Akademik",
+  description: "Kalkulator PNG dan halaman master ambang gred untuk pelajar serta guru MRSM Malaysia.",
 }
 
 export const viewport: Viewport = {

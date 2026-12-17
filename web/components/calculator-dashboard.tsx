@@ -1,9 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { ArrowDownRight, ArrowUpRight, BookOpen, Check, ChevronDown, CircleHelp, Command, GraduationCap, Settings2, SlidersHorizontal, Sparkles } from "lucide-react"
-import { ThresholdAdmin } from "@/components/threshold-admin"
-import { defaultGrades, gradeForMark, subjectGroups, subjects, type GradeBand } from "@/lib/grade-data"
+import { useEffect, useMemo, useState } from "react"
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, CircleHelp, Command, GraduationCap, Settings2, SlidersHorizontal, Sparkles } from "lucide-react"
+import { defaultGrades, gradeForMark, isValidGradeBands, subjectGroups, subjects, type GradeBand } from "@/lib/grade-data"
 
 type PaperDefinition = { name: string; maxMark: number; weightPercent?: number }
 type SubjectState = { enabled: boolean; mark: string; paperMarks: string[]; paperSpecs: PaperDefinition[]; useCustomPapers: boolean; target: string; creditHours: string }
@@ -44,9 +43,39 @@ function weightedPng(entries: { point: number; creditHours: number }[]) {
 }
 
 export function CalculatorDashboard() {
-  const [view, setView] = useState<"calculator" | "admin">("calculator")
   const [grades, setGrades] = useState<GradeBand[]>(() => defaultGrades.map((grade) => ({ ...grade })))
   const [subjectState, setSubjectState] = useState(initialSubjects)
+  const [gradeSource, setGradeSource] = useState<"demo" | "loading" | "saved" | "error">(
+    process.env.NEXT_PUBLIC_GRADE_API_URL ? "loading" : "demo",
+  )
+  const [gradeSourceMessage, setGradeSourceMessage] = useState("")
+
+  useEffect(() => {
+    const apiUrl = process.env.NEXT_PUBLIC_GRADE_API_URL ?? ""
+    if (!apiUrl) return
+
+    let active = true
+    async function loadSavedGrades() {
+      try {
+        const response = await fetch(`${new URL(apiUrl).origin}/api/grade-thresholds`, { cache: "no-store" })
+        if (!response.ok) throw new Error(`API memulangkan status ${response.status}.`)
+        const data = await response.json() as { grades?: unknown; updatedAt?: string }
+        if (!isValidGradeBands(data.grades)) throw new Error("Bentuk data gred daripada API tidak sah.")
+        if (!active) return
+        setGrades(data.grades)
+        setGradeSource("saved")
+        setGradeSourceMessage(data.updatedAt ? `Dikemas kini ${new Date(data.updatedAt).toLocaleDateString("ms-MY")}` : "Skala maktab disambungkan")
+      } catch (error: unknown) {
+        if (!active) return
+        setGradeSource("error")
+        setGradeSourceMessage(error instanceof Error ? error.message : "Tidak dapat memuatkan skala maktab.")
+      }
+    }
+
+    void loadSavedGrades()
+
+    return () => { active = false }
+  }, [])
 
   const activeSubjects = subjects.filter((subject) => subjectState[subject.name].enabled)
   const currentResults = useMemo(() => activeSubjects.flatMap((subject) => {
@@ -77,14 +106,12 @@ export function CalculatorDashboard() {
       <header className="sticky top-0 z-20 border-b border-line bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-8">
           <a href="#utama" className="flex items-center gap-3" aria-label="PNG MRSM halaman utama">
-            <div className="brand-mark"><span>M</span></div>
-            <div className="leading-tight"><div className="text-sm font-semibold tracking-wide">PNG <span className="text-primary">MRSM</span></div><div className="mt-1 text-[10px] uppercase tracking-[0.17em] text-muted">SPM score planner</div></div>
+            <div className="brand-mark"><span>MR</span></div>
+            <div className="leading-tight"><div className="text-sm font-semibold tracking-wide">PNG <span className="text-primary">MRSM</span></div><div className="mt-1 text-[10px] uppercase tracking-[0.17em] text-muted">Ruang akademik</div></div>
           </a>
           <div className="flex items-center gap-2">
-            <div className="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted sm:flex"><span className="size-1.5 rounded-full bg-primary" /> Sesi pelajar</div>
-            <button type="button" onClick={() => setView(view === "calculator" ? "admin" : "calculator")} className={view === "admin" ? "button-secondary" : "nav-admin"} aria-label={view === "admin" ? "Kembali ke kalkulator" : "Buka tetapan pentadbir"}>
-              {view === "admin" ? <BookOpen size={16} /> : <Settings2 size={16} />}<span className="hidden sm:inline">{view === "admin" ? "Kalkulator" : "Admin"}</span>
-            </button>
+            <div className="hidden items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-muted sm:flex"><span className="size-1.5 rounded-full bg-primary" /> Pelajar & guru MRSM</div>
+            <a href="/master" className="nav-admin" aria-label="Buka halaman master ambang"><Settings2 size={16} /><span className="hidden sm:inline">Master</span></a>
           </div>
         </div>
       </header>
@@ -94,8 +121,8 @@ export function CalculatorDashboard() {
           <div className="sticky top-24 flex flex-col gap-8">
             <div className="side-label">RUANG AKADEMIK</div>
             <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
-              <button onClick={() => setView("calculator")} className={`side-link ${view === "calculator" ? "side-link-active" : ""}`}><SlidersHorizontal size={17} />Kalkulator PNG</button>
-              <button onClick={() => setView("admin")} className={`side-link ${view === "admin" ? "side-link-active" : ""}`}><Settings2 size={17} />Tetapan gred</button>
+              <a href="#kalkulator" className="side-link side-link-active"><SlidersHorizontal size={17} />Kalkulator PNG</a>
+              <a href="/master" className="side-link"><Settings2 size={17} />Master ambang</a>
             </nav>
             <div className="side-note">
               <div className="flex items-center gap-2 text-primary"><GraduationCap size={17} /><span className="text-xs font-medium">Rancang dengan jelas</span></div>
@@ -106,16 +133,26 @@ export function CalculatorDashboard() {
         </aside>
 
         <div className="min-w-0">
-          {view === "admin" ? <ThresholdAdmin grades={grades} onGradesChange={setGrades} /> : (
-            <div className="flex flex-col gap-7">
+            <div id="kalkulator" className="flex flex-col gap-7">
               <section className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
                 <div className="flex flex-col gap-3">
-                  <div className="eyebrow flex items-center gap-2"><span className="size-1.5 rounded-full bg-primary" /> PERANCANGAN AKADEMIK · SPM</div>
-                  <h1 className="max-w-2xl text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[42px]">Nampak sasaran.<br className="hidden sm:block" /> Rancang langkah seterusnya.</h1>
-                  <p className="max-w-xl text-sm leading-relaxed text-muted">Masukkan markah, jam kredit dan gred sasaran. PNG mengikuti purata mata nilaian berwajaran kredit.</p>
+                  <div className="eyebrow flex items-center gap-2"><span className="size-1.5 rounded-full bg-primary" /> PERANCANGAN AKADEMIK · MRSM MALAYSIA</div>
+                  <h1 className="max-w-2xl text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[42px]">Bina sasaran yang jelas.<br className="hidden sm:block" /> Jejak kemajuan anda.</h1>
+                  <p className="max-w-xl text-sm leading-relaxed text-muted">Rancang markah dan PNG mengikut skala maktab anda. Guru boleh menyelaras ambang melalui halaman master.</p>
                 </div>
-                <div className="flex items-center gap-2 self-start rounded-full border border-line px-3 py-2 text-xs text-muted md:self-auto"><Sparkles size={14} className="text-primary" /> SPM • Semua aliran</div>
+                <div className="flex items-center gap-2 self-start rounded-full border border-line px-3 py-2 text-xs text-muted md:self-auto"><Sparkles size={14} className="text-primary" /> Perancangan pelajar & guru</div>
               </section>
+
+              <div className={`data-notice ${gradeSource === "saved" ? "data-notice-saved" : ""}`} role="status">
+                <span className="size-2 shrink-0 rounded-full bg-primary" />
+                <p>{gradeSource === "saved"
+                  ? `Skala maktab tersimpan sedang digunakan. ${gradeSourceMessage}`
+                  : gradeSource === "loading"
+                    ? "Memuatkan skala maktab tersimpan…"
+                    : gradeSource === "error"
+                      ? `Tidak dapat memuatkan skala maktab; contoh sahaja digunakan. ${gradeSourceMessage}`
+                      : "Contoh skala digunakan. Tetapkan NEXT_PUBLIC_GRADE_API_URL untuk memuatkan ambang maktab."}</p>
+              </div>
 
               <section aria-label="Ringkasan PNG" className="grid gap-3 sm:grid-cols-3">
                 <SummaryCard label="PNG semasa" value={formatPng(currentPng)} meta={subjectsWithMarks ? `${subjectsWithMarks} subjek · ${currentCreditHours} jam kredit` : "Isi markah untuk mula"} featured />
@@ -123,11 +160,20 @@ export function CalculatorDashboard() {
                 <SummaryCard label="Subjek aktif" value={String(activeSubjects.length).padStart(2, "0")} meta="Boleh ubah ikut pakej anda" />
               </section>
 
-              <div className="subtle-panel flex items-start gap-3 px-4 py-3.5"><CircleHelp size={16} className="mt-0.5 shrink-0 text-primary" /><p className="text-xs leading-relaxed text-muted">PNG = Σ(mata nilaian × jam kredit) ÷ Σ(jam kredit). Formula kertas dalam Lampiran A digunakan bagi subjek yang disenaraikan di situ. Untuk subjek lain, masukkan markah akhir /100 atau bina kiraan kertas tersuai dengan markah maksimum dan berat pilihan. Semak format kertas dan skala gred dengan maktab anda.</p></div>
+              <div className="subtle-panel flex items-start gap-3 px-4 py-3.5"><CircleHelp size={16} className="mt-0.5 shrink-0 text-primary" /><p className="text-xs leading-relaxed text-muted">Formula anggaran: Σ(mata nilaian × jam kredit) ÷ Σ(jam kredit). Sahkan formula, jam kredit, subjek dan ambang dengan guru/UPPM maktab anda. Format kertas yang dipaparkan ialah contoh yang boleh disunting, bukan ketetapan seragam semua MRSM.</p></div>
+
+              <section aria-label="Rujukan dan semakan MRSM" className="source-card grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div><div className="eyebrow">DISEMAK DENGAN SUMBER MRSM · 18 DIS 2026</div><p className="mt-2 text-sm font-medium">MRSM menggabungkan pendidikan menengah dengan fokus STEM dan pembangunan pelajar.</p><p className="mt-1 text-xs leading-relaxed text-muted">Laman MARA mengesahkan konteks pendidikan dan program MRSM; tiada skala PNG kebangsaan yang dapat disahkan di situ. Ikut makluman semasa maktab masing-masing. Panduan UPPM yang dipautkan khusus kepada MRSM Semporna.</p></div>
+                <div className="flex flex-col gap-2 text-xs sm:min-w-56">
+                  <a className="source-link" href="https://www.mara.gov.my/bm/pendidikan/mrsm/program-sistem-pendidikan-mrsm/" target="_blank" rel="noreferrer">Program pendidikan MARA <span aria-hidden="true">↗</span></a>
+                  <a className="source-link" href="https://mrsm.mara.gov.my/mymrsm/" target="_blank" rel="noreferrer">Portal rasmi MyMRSM <span aria-hidden="true">↗</span></a>
+                  <a className="source-link" href="https://sites.google.com/view/uppmcentermrsmsemporna/panduan-pengiraan-png-markah" target="_blank" rel="noreferrer">Panduan PNG · UPPM MRSM Semporna <span aria-hidden="true">↗</span></a>
+                </div>
+              </section>
 
               <section className="panel overflow-hidden">
                 <div className="flex flex-col justify-between gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-                  <div><h2 className="font-semibold">Subjek SPM</h2><p className="mt-1 text-xs text-muted">Tandakan subjek yang diambil. Gunakan formula rasmi yang tersedia, atau tambah kertas dan tetapkan berat sendiri bagi subjek lain.</p></div>
+                  <div><h2 className="font-semibold">Subjek & markah</h2><p className="mt-1 text-xs text-muted">Pilih subjek yang diambil. Senarai serta kertas sebenar mungkin berbeza mengikut program, tingkatan dan maktab.</p></div>
                   <button type="button" onClick={() => setSubjectState((previous) => Object.fromEntries(Object.entries(previous).map(([name, value]) => [name, { ...value, enabled: true }])))} className="button-tertiary"><Check size={14} /> Pilih semua</button>
                 </div>
                 <div className="grid gap-0 xl:grid-cols-[minmax(0,1fr)_285px]">
@@ -155,7 +201,7 @@ export function CalculatorDashboard() {
                                 <div key={subject.name} className="flex flex-col">
                                   <div className={`subject-row ${state.enabled ? "" : "subject-row-disabled"}`}>
                                   <button type="button" aria-label={`${state.enabled ? "Nyahpilih" : "Pilih"} ${subject.name}`} aria-pressed={state.enabled} onClick={() => updateSubject(subject.name, { enabled: !state.enabled })} className={`subject-toggle ${state.enabled ? "subject-toggle-on" : ""}`}><Check size={12} /></button>
-                                  <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{subject.name}</div><div className="mt-1 text-[11px] text-muted">{current ? `Gred semasa ${current.grade}` : subject.papers ? "Kiraan kertas rasmi" : subject.compulsory ? "Subjek teras" : "Pilihan"}</div></div>
+                                  <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{subject.name}</div><div className="mt-1 text-[11px] text-muted">{current ? `Gred semasa ${current.grade}` : subject.papers ? "Format kertas contoh" : subject.compulsory ? "Subjek teras" : "Pilihan"}</div></div>
                                   {paperSpecs.length > 0 ? (
                                     <div className="mark-cell" aria-label={mark === null ? `Markah akhir ${subject.name} belum lengkap` : `Markah akhir ${subject.name}: ${mark.toFixed(2)} daripada 100`}><span className="font-mono text-xs tabular-nums">{mark === null ? "—" : mark.toFixed(1)}</span><span className="text-[10px] text-muted">/100</span></div>
                                   ) : (
@@ -170,7 +216,7 @@ export function CalculatorDashboard() {
                                   {subject.papers && !state.useCustomPapers && <button type="button" disabled={!state.enabled} onClick={() => updateSubject(subject.name, { mark: "", useCustomPapers: true })} className="self-start px-4 pb-2.5 text-left text-[11px] text-primary underline-offset-4 hover:underline disabled:opacity-50 sm:px-6">Sesuaikan formula kertas untuk subjek ini</button>}
                                   {(subject.papers || paperSpecs.length > 0) && (
                                     <details className="border-t border-line/60 px-4 py-2.5 sm:px-6">
-                                      <summary className="w-fit cursor-pointer text-xs text-primary underline-offset-4 hover:underline">Masukkan markah kertas{usesCustomFormula ? " tersuai" : " rasmi"}</summary>
+                                      <summary className="w-fit cursor-pointer text-xs text-primary underline-offset-4 hover:underline">Masukkan markah kertas{usesCustomFormula ? " tersuai" : " contoh"}</summary>
                                       <div className="grid grid-cols-2 gap-3 py-3 sm:grid-cols-4">
                                         {paperSpecs.map((paper, index) => (
                                           <div key={`${subject.name}-${index}`} className="flex flex-col gap-2 text-xs text-muted">
@@ -196,9 +242,9 @@ export function CalculatorDashboard() {
                                       </div>
                                       {usesCustomFormula ? <div className="flex flex-wrap items-center gap-2 pb-3">
                                         <button type="button" disabled={!state.enabled} onClick={() => updateSubject(subject.name, { mark: "", paperSpecs: [...customSpecs, { name: `K${customSpecs.length + 1}`, maxMark: 100 }], paperMarks: [...state.paperMarks, ""] })} className="button-tertiary">Tambah kertas</button>
-                                        {subject.papers && <button type="button" disabled={!state.enabled} onClick={() => updateSubject(subject.name, { useCustomPapers: false })} className="button-tertiary">Kembali ke formula rasmi</button>}
+                                        {subject.papers && <button type="button" disabled={!state.enabled} onClick={() => updateSubject(subject.name, { useCustomPapers: false })} className="button-tertiary">Kembali ke format contoh</button>}
                                         <p className="text-[11px] text-muted">Berat pilihan: jika semua kertas diberi berat, markah akhir ialah purata peratus berwajaran; jika tidak, jumlah markah diperoleh ÷ jumlah maksimum × 100.</p>
-                                      </div> : <p className="text-[11px] leading-relaxed text-muted">Markah akhir dikira menggunakan formula kertas dalam Lampiran A sumber rasmi. Lengkapkan semua kertas untuk mengira PNG.</p>}
+                                      </div> : <p className="text-[11px] leading-relaxed text-muted">Lengkapkan semua kertas contoh untuk mendapatkan markah akhir anggaran. Sahkan format dan pemberat dengan maktab anda.</p>}
                                     </details>
                                   )}
                                   {!subject.papers && paperSpecs.length === 0 && <button type="button" disabled={!state.enabled} onClick={() => updateSubject(subject.name, { mark: "", paperSpecs: [{ name: "K1", maxMark: 100 }], paperMarks: [""] })} className="self-start px-4 pb-2.5 text-left text-[11px] text-primary underline-offset-4 hover:underline sm:px-6">Tambah formula kertas tersuai</button>}
@@ -226,11 +272,10 @@ export function CalculatorDashboard() {
                     </div>
                   </aside>
                 </div>
-                <footer className="flex flex-col items-start justify-between gap-3 border-t border-line px-4 py-3 text-[11px] text-muted sm:flex-row sm:items-center sm:px-6"><span>Rujukan: <a className="text-primary underline-offset-4 hover:underline" href="https://sites.google.com/view/uppmcentermrsmsemporna/panduan-pengiraan-png-markah" target="_blank" rel="noreferrer">Panduan Pengiraan PNG UPPM MRSM Semporna</a> · Lampiran A (markah SPM)</span><button type="button" onClick={() => { setSubjectState(initialSubjects); setGrades(defaultGrades.map((grade) => ({ ...grade }))) }} className="button-tertiary">Set semula</button></footer>
+                <footer className="flex flex-col items-start justify-between gap-3 border-t border-line px-4 py-3 text-[11px] text-muted sm:flex-row sm:items-center sm:px-6"><span>Contoh formula kertas boleh disunting; sahkan dengan maktab anda.</span><button type="button" onClick={() => setSubjectState(initialSubjects)} className="button-tertiary">Set semula markah</button></footer>
               </section>
-              <footer className="flex flex-col gap-1 pb-5 text-[11px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between"><span>PNG MRSM ialah alat perancangan pelajar, bukan keputusan rasmi.</span><span>Semak dengan guru atau maktab anda.</span></footer>
+              <footer className="flex flex-col gap-1 border-t border-line pt-4 pb-5 text-[11px] leading-relaxed text-muted sm:flex-row sm:items-center sm:justify-between"><span>Alat perancangan bebas; bukan laman atau rekod rasmi MARA/MRSM.</span><span>Direka & dibangunkan oleh <strong className="font-medium text-foreground">MozzaBot</strong> · Untuk pelajar dan guru MRSM</span></footer>
             </div>
-          )}
         </div>
       </div>
     </main>
