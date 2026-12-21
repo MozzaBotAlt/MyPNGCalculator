@@ -129,7 +129,7 @@ export function ThresholdAdmin({ grades, onGradesChange }: Props) {
               <div><h2 className="font-medium">Sambungan backend</h2><p className="text-xs text-muted">Simpan ambang untuk semua pelajar</p></div>
             </div>
             <label className="flex flex-col gap-2 text-sm" htmlFor="api-url">URL asas API
-              <input id="api-url" type="url" autoComplete="url" placeholder="https://gapim.onrender.com" value={apiUrl} onChange={(event) => setApiUrl(event.target.value)} className="text-input" />
+              <input id="api-url" type="url" autoComplete="url" placeholder="link backend" value={apiUrl} onChange={(event) => setApiUrl(event.target.value)} className="text-input" />
             </label>
             <label className="flex flex-col gap-2 text-sm" htmlFor="admin-key">Kunci pentadbir
               <input id="admin-key" type="password" autoComplete="current-password" placeholder="Kunci daripada pemboleh ubah ADMIN_API_KEY" value={adminKey} onChange={(event) => setAdminKey(event.target.value)} className="text-input" />
@@ -137,6 +137,8 @@ export function ThresholdAdmin({ grades, onGradesChange }: Props) {
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={loadFromApi} disabled={busy || !apiUrl.trim()} className="button-secondary">{busy ? <LoaderCircle className="animate-spin" size={15} /> : <ChevronDown size={15} />} Muatkan</button>
               <button type="button" onClick={saveToApi} disabled={busy || !validBands || !apiUrl.trim() || !adminKey.trim()} className="button-primary"><Save size={15} /> Simpan tetapan</button>
+              <button type="button" onClick={() => window.open("https://contact-mozzabot.vercel.app", "_blank")}>Contact</button>
+
             </div>
             {apiMessage && <p role="status" className="text-xs leading-relaxed text-primary">{apiMessage}</p>}
             <p className="border-t border-line pt-4 text-xs leading-relaxed text-muted">Kunci digunakan dalam memori sahaja dan dihantar melalui HTTPS pada permintaan simpan. Jangan masukkan kunci produksi pada peranti awam.</p>
