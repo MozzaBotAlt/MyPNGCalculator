@@ -17,8 +17,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ms" className={`${geistSans.variable} ${geistMono.variable} h-full bg-background antialiased`}>
+    <html
+      lang="ms"
+      className={`${geistSans.variable} ${geistMono.variable} h-full bg-background antialiased`}
+    >
+      <head>
+        <meta
+          name="google-site-verification"
+          content="yqoyzORPi0YRQocuIrPFUIOdTX_tOBnyasipgChQVjE"
+        />
+      </head>
       <body className="min-h-full font-sans">{children}</body>
     </html>
-  )
+  );
 }
